@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-04T00:01:45.376Z",
+  "checkedAt": "2026-12-05T01:23:45.530Z",
   "sites": [
     {
       "site": "fr",
@@ -23,8 +23,8 @@
         {
           "profile": "rendering",
           "forecastHours": 0,
-          "cards": 3,
-          "ctas": 3,
+          "cards": 2,
+          "ctas": 2,
           "code": "ok"
         },
         {
