@@ -189,7 +189,7 @@ def poll_retirement(site,observed,state,m,state_file='dependency-retirement.json
     work=Path(state['workspace']);base=state['base'];version=state['version']
     review=state.get('kind')=='review'
     glob=state_file==GLOB_STATE
-    allowed=state['allowed'] if glob else (['config/dependency-patches.json'] if review else FILES)
+    allowed=state['allowed'] if glob else (state.get('allowed',['config/dependency-patches.json']) if review else FILES)
     require(work.resolve().parent==(m.BASE/site).resolve() and work.name.startswith('attempt-'),'untrusted_retirement_workspace')
     require(m.git(work,'rev-parse','HEAD')==state['head'],'retirement_head_changed')
     require(not m.git(work,'status','--porcelain'),'dirty_retirement_candidate')
@@ -206,12 +206,13 @@ def poll_retirement(site,observed,state,m,state_file='dependency-retirement.json
                 title,description=glob_pull_request(state)
                 body.write_text(description+'\n')
             elif review:
-                body.write_text(f'Review the unchanged {PACKAGE} backport against upstream {state["upstreamVersion"]}. Fresh dependency audit and {state["regressionCases"]} cache regressions pass. Vendor bytes and catalog data are unchanged. New review deadline: {state["reviewExpiresAt"]}.\n')
+                catalog='Previously collected supplier data is reused byte for byte and passes the full publication gates.' if state.get('catalogSource') else 'Catalog data is unchanged.'
+                body.write_text(f'Review the unchanged {PACKAGE} backport against upstream {state["upstreamVersion"]}, together with any due glob protection. Fresh dependency audit and {state["regressionCases"]} cache regressions pass. Vendor bytes are unchanged. {catalog} New review deadline: {state["reviewExpiresAt"]}.\n')
                 title=f'fix(security): review cache backport through {state["reviewExpiresAt"][:10]}'
             else:
                 body.write_text(f'Replace the temporary cache-security backport with official {PACKAGE} {version}. The original security regression tests, all site gates and candidate browser journeys pass. Catalog bytes and all other dependency versions remain unchanged.\n')
                 title=f'fix(security): retire cache backport with {version}'
-            pr=m.run(['gh','pr','create','--repo',m.repo(site),'--base','main','--head',state['branch'],'--title',title,'--body-file',str(body)],cwd=work).stdout.strip()
+            pr=m.run(['gh','pr','create','--draft','--repo',m.repo(site),'--base','main','--head',state['branch'],'--title',title,'--body-file',str(body)],cwd=work).stdout.strip()
             require(re.fullmatch(r'https://github.com/'+re.escape(m.repo(site))+r'/pull/\d+',pr),'retirement_pr_not_confirmed')
             state['prNumber']=int(pr.rsplit('/',1)[1]);state['prUrl']=pr
         state['phase']='pr_checks';m.save(m.BASE/site/state_file,state)
@@ -238,12 +239,18 @@ def poll_retirement(site,observed,state,m,state_file='dependency-retirement.json
         if before_merge:before_merge(work,state,m)
         m.browser('candidate',site,work)
         require(m.api(f'repos/{m.repo(site)}/commits/main')['sha']==base,'retirement_base_advanced')
+        if pr.get('draft'):
+            m.run(['gh','pr','ready',str(state['prNumber']),'--repo',m.repo(site)],cwd=work)
         result=json.loads(m.run(['gh','api',f'repos/{m.repo(site)}/pulls/{state["prNumber"]}/merge','--method','PUT','-f','merge_method=squash','-f','sha='+state['head']]).stdout)
         require(result.get('merged') is True,'retirement_merge_failed');sha=result['sha']
     else:sha=pr['merge_commit_sha']
     state.update(phase='verify',publishedSha=sha);m.save(m.BASE/site/state_file,state)
     proof=m.verify_publication(site,{'publishedSha':sha,'workspace':str(work)})
     state.update(phase='resolved',proof=proof,resolvedAt=m.now());m.save(m.BASE/site/state_file,state)
+    if state.get('catalogSource'):
+        # Preserve the collector's failure evidence until its own independent
+        # byte comparison, source-health reconciliation and live checks finish.
+        m.request_catalog_followup(site)
     m.notify(('picomatch-' if glob else 'dependency-')+site)
     return {'site':site,'action':state['kind'] if glob else ('dependency_patch_reviewed' if review else 'dependency_patch_retired'),
         'sha':sha,'prUrl':state['prUrl']}
@@ -255,7 +262,10 @@ def handle(site,observed,security,m,check_only=False):
             if check_only:return {'site':site,'action':'dependency_retirement_pending','prUrl':state.get('prUrl')}
             return poll_retirement(site,observed,state,m)
         if not security.get('workspace'):return None
-        if 'patchedPicomatchPaths' in security:
+        # Resume an existing glob publication first, but an exhausted glob review
+        # must not starve another expiring protection indefinitely.
+        glob_state=m.load(m.BASE/site/GLOB_STATE,{})
+        if 'patchedPicomatchPaths' in security and glob_state.get('phase') in ('publishing','pr_checks','verify'):
             glob=handle_picomatch(site,observed,security,m,check_only)
             if glob:return glob
         work=Path(security['workspace'])
@@ -278,17 +288,26 @@ def handle(site,observed,security,m,check_only=False):
             state['workspace']=str(candidate);m.save(path,state)
             manifest=m.load(candidate/'config/dependency-patches.json')
             updated=reviewed_patch_manifest(manifest,p,security,m.now())
+            glob_patch=manifest.get('picomatch',{})
+            if glob_patch.get('active') and m.now()>=glob_patch['warnAt']:
+                updated['picomatch']=reviewed_glob_patch(glob_patch,security,security['patchedPicomatchPaths'],m.now())
             m.save(candidate/'config/dependency-patches.json',updated)
+            # The existing collector remains the sole authority for supplier
+            # data. Reuse only its allowlisted candidate, with original dates;
+            # all freshness, forecast, security and browser gates still apply.
+            candidate_files,expected,source=m.reuse_failed_catalog(site,candidate,observed['sha'])
+            allowed=['config/dependency-patches.json',*candidate_files]
             state.update(reviewExpiresAt=updated['patches'][0]['expiresAt'],regressionCases=security['regressionCases'])
+            state.update(allowed=allowed,catalogSource=source)
             m.save(path,state)
-            m.boundary(candidate,observed['sha'],['config/dependency-patches.json'])
-            ok,detail=m.validate(site,candidate,observed['sha'],m.BASE/site/'dependency-review-validation.log')
+            m.boundary(candidate,observed['sha'],allowed)
+            ok,detail=m.validate(site,candidate,observed['sha'],m.BASE/site/'dependency-review-validation.log',expected)
             require(ok,'review_validation_failed')
-            m.boundary(candidate,observed['sha'],['config/dependency-patches.json'])
+            m.boundary(candidate,observed['sha'],allowed)
             m.browser('candidate',site,candidate)
             branch=f'codex/dependency-review-{site}-{time.time_ns()}'
             m.git(candidate,'checkout','-b',branch)
-            m.git(candidate,'add','--','config/dependency-patches.json')
+            m.git(candidate,'add','--',*allowed)
             m.git(candidate,'commit','-m',f'fix(security): revalidate temporary cache backport through {state["reviewExpiresAt"][:10]}')
             state.update(phase='publishing',head=m.git(candidate,'rev-parse','HEAD'),branch=branch)
             m.save(path,state)
@@ -298,7 +317,10 @@ def handle(site,observed,security,m,check_only=False):
             # watcher will open a new alert when the next deadline approaches.
             m.notify('dependency-'+site)
         version=p.get('candidate')
-        if not version or check_only:return None
+        if not version:
+            if 'patchedPicomatchPaths' in security:return handle_picomatch(site,observed,security,m,check_only)
+            return None
+        if check_only:return None
         if not can_attempt(state,version):return {'site':site,'action':'dependency_retirement_needs_attention','reason':state.get('reason')}
         attempts=state.get('attempts',0) if state.get('version')==version else 0
         state={'version':version,'attempts':attempts+1,'phase':'validating','base':observed['sha'],'startedAt':m.now()}

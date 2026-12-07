@@ -23,6 +23,7 @@ class Policy(unittest.TestCase):
    m=SimpleNamespace(BASE=base,load=load,save=save,
      run=lambda args,**kw:SimpleNamespace(stdout=json.dumps([{'status':'attention','candidate':None,'latest':'4.3.0','expiresAt':patch['expiresAt']}])) ,
      now=lambda:'2026-10-31T00:18:00Z',new_workspace=lambda *a:work,
+     reuse_failed_catalog=lambda *a:([],None,None),
      boundary=lambda w,b,paths:calls.append(('boundary',paths)),
      validate=lambda *a:(True,''),browser=lambda *a:calls.append(('browser',)),
      git=git,Deferred=type('Deferred',(Exception,),{}))
@@ -33,6 +34,46 @@ class Policy(unittest.TestCase):
    self.assertEqual(load(manifest)['patches'][0]['expiresAt'],'2026-11-21T00:00:00Z')
    self.assertEqual([item[1] for item in calls if item[0]=='boundary'],
      [['config/dependency-patches.json'],['config/dependency-patches.json']])
+ def test_expired_cache_and_exhausted_glob_review_reuse_collector_without_starvation(self):
+  for passes in (True,False):
+   with self.subTest(passes=passes),tempfile.TemporaryDirectory() as folder:
+    base=Path(folder);work=base/'es/attempt-review';work.mkdir(parents=True)
+    cache={'package':d.PACKAGE,'active':True,'upstreamVersion':'4.3.0','sha256':'a'*64,
+      'introducedAt':'2026-11-15T00:00:00Z','warnAt':'2026-11-29T00:00:00Z',
+      'expiresAt':'2026-12-06T00:00:00Z','advisories':['cache-advisory']}
+    glob={'package':'picomatch','active':True,'introducedAt':'2026-11-17T00:00:00Z',
+      'warnAt':'2026-11-24T00:00:00Z','expiresAt':'2026-12-08T00:00:00Z'}
+    manifest=work/'config/dependency-patches.json';manifest.parent.mkdir()
+    manifest.write_text(json.dumps({'schemaVersion':1,'patches':[cache],'picomatch':glob}))
+    security={'workspace':str(work),'checkedAt':'2026-12-07T08:00:00Z','digest':'b'*64,
+      'highOrCritical':{},'regressionCases':54,'globRegressionCases':8,
+      'patchedPicomatchPaths':list(d.GLOB_PATHS),'remediated':['cache-advisory',d.GLOB_URL],
+      'patches':[{'package':d.PACKAGE,'status':'expired','expiresAt':cache['expiresAt']},
+        {'package':'picomatch','status':'attention','expiresAt':glob['expiresAt']}]}
+    records=[];expected={'public/catalog-snapshot.json':b'original supplier timestamps'}
+    def load(path,default=None):
+     if path.name==d.GLOB_STATE:return {'phase':'retry_next_check','attempts':2,'budgets':{'review:'+glob['expiresAt']:2}}
+     return json.loads(path.read_text()) if path.exists() else default
+    def save(path,value):path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(value))
+    def validate(site,candidate,sha,log,data):
+     self.assertEqual(data,expected);records.append('validate');return passes,''
+    m=SimpleNamespace(BASE=base,load=load,save=save,now=lambda:'2026-12-07T08:01:00Z',
+      run=lambda *a,**kw:SimpleNamespace(stdout=json.dumps([{'status':'expired','candidate':None,'latest':'4.3.0','expiresAt':cache['expiresAt']}])) ,
+      new_workspace=lambda *a:work,reuse_failed_catalog=lambda *a:(list(expected),expected,'saved-collector'),
+      boundary=lambda w,b,allowed:records.append(tuple(allowed)),validate=validate,
+      browser=lambda *a:records.append('browser'),git=lambda *a:'head',
+      notify=lambda *a:None,Deferred=type('Deferred',(Exception,),{}))
+    with mock_patch.object(d,'handle_picomatch',side_effect=AssertionError('glob starved cache')),mock_patch.object(d,'poll_retirement',side_effect=lambda s,o,state,m:state) as publish:
+     result=d.handle('es',{'sha':'base'},security,m)
+    updated=load(manifest)
+    self.assertEqual(updated['patches'][0]['expiresAt'],'2026-12-28T00:00:00Z')
+    self.assertEqual(updated['picomatch']['expiresAt'],'2026-12-28T00:00:00Z')
+    self.assertEqual(publish.call_count,int(passes))
+    if passes:
+     self.assertEqual(result['catalogSource'],'saved-collector')
+     self.assertEqual(result['allowed'],['config/dependency-patches.json',*expected])
+     self.assertIn('browser',records)
+    else:self.assertNotIn('browser',records)
  def test_review_window_needs_fresh_unchanged_patch_evidence(self):
   patch={'package':d.PACKAGE,'active':True,'upstreamVersion':'4.3.0',
     'introducedAt':'2026-10-24T00:00:00Z','warnAt':'2026-10-31T00:00:00Z',
