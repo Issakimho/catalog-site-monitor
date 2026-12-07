@@ -71,6 +71,7 @@ class Policy(unittest.TestCase):
     self.assertEqual(publish.call_count,int(passes))
     if passes:
      self.assertEqual(result['catalogSource'],'saved-collector')
+     self.assertTrue(result['reviewedGlob'])
      self.assertEqual(result['allowed'],['config/dependency-patches.json',*expected])
      self.assertIn('browser',records)
     else:self.assertNotIn('browser',records)
@@ -104,7 +105,7 @@ class Policy(unittest.TestCase):
     state={'kind':'review','phase':'pr_checks','workspace':str(work),'base':'base',
       'head':'head','version':'review:2026-11-14','upstreamVersion':'4.3.0',
       'regressionCases':54,'reviewExpiresAt':'2026-11-21T00:00:00Z',
-      'prNumber':1,'prUrl':'https://github.com/owner/repo/pull/1'}
+      'prNumber':1,'prUrl':'https://github.com/owner/repo/pull/1','reviewedGlob':True}
     calls=[]
     def api(path):
      if '/pulls/' in path:return {'head':{'sha':'head'},'base':{'sha':'base'},'state':'open','merged':False}
@@ -120,13 +121,15 @@ class Policy(unittest.TestCase):
     m=SimpleNamespace(BASE=base,git=lambda w,*args:'head' if args==('rev-parse','HEAD') else '',
       api=api,repo=lambda s:'owner/repo',run=run,save=lambda *a:None,
       boundary=lambda *a:calls.append('boundary'),browser=lambda *a:calls.append('browser'),
-      verify_publication=lambda *a:{'healthy':True},notify=lambda *a:calls.append('notify'),now=lambda:'now')
+      verify_publication=lambda *a:{'healthy':True},notify=lambda key,*a:calls.append('notify:'+key),now=lambda:'now')
     if mode=='safe':
      self.assertEqual(d.poll_retirement('de',{'sha':'base'},state,m)['action'],'dependency_patch_reviewed')
      self.assertEqual(calls.count('merge'),1)
+     self.assertIn('notify:picomatch-de',calls)
     else:
      with self.assertRaises(ValueError):d.poll_retirement('de',{'sha':'base'},state,m)
      self.assertNotIn('merge',calls)
+     self.assertNotIn('notify:picomatch-de',calls)
  def test_superseded_review_pr_closes_and_retries_once(self):
   with tempfile.TemporaryDirectory() as folder:
    base=Path(folder);work=base/'de/attempt-review';work.mkdir(parents=True)

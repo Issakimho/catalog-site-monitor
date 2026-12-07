@@ -247,6 +247,7 @@ def poll_retirement(site,observed,state,m,state_file='dependency-retirement.json
     state.update(phase='verify',publishedSha=sha);m.save(m.BASE/site/state_file,state)
     proof=m.verify_publication(site,{'publishedSha':sha,'workspace':str(work)})
     state.update(phase='resolved',proof=proof,resolvedAt=m.now());m.save(m.BASE/site/state_file,state)
+    if state.get('reviewedGlob'):m.notify('picomatch-'+site)
     if state.get('catalogSource'):
         # Preserve the collector's failure evidence until its own independent
         # byte comparison, source-health reconciliation and live checks finish.
@@ -291,6 +292,7 @@ def handle(site,observed,security,m,check_only=False):
             glob_patch=manifest.get('picomatch',{})
             if glob_patch.get('active') and m.now()>=glob_patch['warnAt']:
                 updated['picomatch']=reviewed_glob_patch(glob_patch,security,security['patchedPicomatchPaths'],m.now())
+                state['reviewedGlob']=True
             m.save(candidate/'config/dependency-patches.json',updated)
             # The existing collector remains the sole authority for supplier
             # data. Reuse only its allowlisted candidate, with original dates;
