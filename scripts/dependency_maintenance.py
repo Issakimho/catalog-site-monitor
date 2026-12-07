@@ -246,10 +246,11 @@ def poll_retirement(site,observed,state,m,state_file='dependency-retirement.json
     else:sha=pr['merge_commit_sha']
     state.update(phase='verify',publishedSha=sha);m.save(m.BASE/site/state_file,state)
     proof=m.verify_publication(site,{'publishedSha':sha,'workspace':str(work)})
-    if state.get('catalogSource'):
-        m.confirm_catalog_repair(site,state['catalogSource'],{'sha':sha,'proof':proof})
-        m.request_catalog_followup(site)
     state.update(phase='resolved',proof=proof,resolvedAt=m.now());m.save(m.BASE/site/state_file,state)
+    if state.get('catalogSource'):
+        # Preserve the collector's failure evidence until its own independent
+        # byte comparison, source-health reconciliation and live checks finish.
+        m.request_catalog_followup(site)
     m.notify(('picomatch-' if glob else 'dependency-')+site)
     return {'site':site,'action':state['kind'] if glob else ('dependency_patch_reviewed' if review else 'dependency_patch_retired'),
         'sha':sha,'prUrl':state['prUrl']}
