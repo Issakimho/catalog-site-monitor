@@ -326,6 +326,20 @@ class Policy(unittest.TestCase):
      result=d.poll_retirement('de',{'sha':'base'},state,m)
      self.assertEqual(result['action'],'dependency_retirement_pending_ci' if mode=='pending' else 'dependency_patch_retired')
      self.assertEqual(calls.count('merge'),1 if mode=='success' else 0)
+class ReviewBudget(unittest.TestCase):
+ def state(self,**change):
+   return {'version':'review:x','attempts':2,'reason':'review_validation_failed','base':'a'*40,
+     'startedAt':'2026-12-12T02:13:48.740558Z',**change}
+ def test_changed_site_reopens_a_failed_validation_once_per_twelve_hours(self):
+   later='2026-12-12T14:20:00Z'
+   self.assertTrue(d.reopened_review(self.state(),'review:x','b'*40,later))
+   self.assertFalse(d.reopened_review(self.state(),'review:x','b'*40,'2026-12-12T13:00:00Z'))
+   self.assertFalse(d.reopened_review(self.state(),'review:x','a'*40,later))
+ def test_other_failures_and_incomplete_states_stay_closed(self):
+   later='2026-12-13T14:20:00Z'
+   for change in ({'reason':'new_advisory_blocks_review'},{'attempts':1},{'version':'review:y'},{'startedAt':None},{'startedAt':'invalid'}):
+     self.assertFalse(d.reopened_review(self.state(**change),'review:x','b'*40,later))
+
 class PicomatchLifecycle(unittest.TestCase):
  def advisory(self,*versions):
   return {'ghsa_id':d.GLOB_ID,'type':'reviewed','vulnerabilities':[

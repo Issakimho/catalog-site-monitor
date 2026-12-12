@@ -114,8 +114,14 @@ test("incidents are deduplicated, update only on meaningful change and close aft
   calls.length = 0;
   assert.equal((await reconcileSite({ ...report, ageHours: 50 }, date(), [incident], request)).action, "unchanged");
   assert.equal(calls.length, 0);
+  // Improvements and changed diagnoses update the description without an email.
   assert.equal((await reconcileSite({ ...report, status: "warning" }, date(), [incident], request)).action, "updated");
-  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map(([path, method]) => [path, method]), [["issues/7", "PATCH"]]);
+  const milder = { ...incident, body: calls[0][2].body };
+  calls.length = 0;
+  // Only the step from warning to critical adds a comment, hence one email.
+  assert.equal((await reconcileSite(report, date(), [milder], request)).action, "updated");
+  assert.deepEqual(calls.map(([path, method]) => [path, method]), [["issues/7", "PATCH"], ["issues/7/comments", "POST"]]);
   calls.length = 0;
   assert.equal((await reconcileSite(healthy(sites[2]), date(), [incident], request)).action, "closed");
   assert.deepEqual(calls[0], ["issues/7", "PATCH", { state: "closed", state_reason: "completed" }]);
@@ -195,4 +201,20 @@ test("pull requests run policy tests without publication credentials", async () 
   assert.match(workflow, /npm ci --ignore-scripts/);
   assert.match(workflow, /npm test/);
   assert.doesNotMatch(workflow, /contents: write|issues: write|secrets\.|npm run notify|npm run check/);
+});
+
+test("an explained stock gap keeps a fresh site healthy but never hides an outage", async () => {
+  const { toleratedGaps } = await import("../scripts/check.mjs");
+  const withGap = (...gaps) => probes().map((probe) => gaps.includes(`${probe.profile}_${probe.forecastHours}`)
+    ? { ...probe, code: "no_fit", cards: 0, ctas: 0 } : probe);
+  assert.equal(toleratedGaps(withGap("rendering_0", "rendering_12"), []).length, 2);
+  assert.equal(toleratedGaps(withGap("rendering_0", "bim_12"), []).length, 2);
+  assert.equal(toleratedGaps(withGap("rendering_0", "bim_0"), []).length, 0);
+  assert.equal(toleratedGaps(withGap("rendering_0"), ["snapshot_overdue"]).length, 0);
+  assert.equal(toleratedGaps(probes("no_recommendations"), []).length, 0);
+  const report = { schemaVersion: 1, checkedAt: date(), sites: sites.map(healthy) };
+  report.sites[2].coverageGaps = ["rendering_0h"];
+  assert.doesNotThrow(() => validateReport(report, NOW));
+  report.sites[2].coverageGaps = ["@someone arbitrary text"];
+  assert.throws(() => validateReport(report, NOW), /invalid_site_report/);
 });

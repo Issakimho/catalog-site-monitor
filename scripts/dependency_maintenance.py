@@ -118,6 +118,20 @@ def assert_retirement(before,after,version):
 def can_attempt(state,version):
     return state.get('version')!=version or state.get('attempts',0)<2
 
+def reopened_review(state,key,sha,now):
+    """A failed validation may come from the site, not from the protection.
+
+    Once main has changed, two fresh attempts are allowed, at most once per
+    twelve hours. Otherwise a fixed site would still lose its protection at the
+    deadline, which blocks every later publication. Other failures stay closed.
+    """
+    if state.get('version')!=key or state.get('attempts',0)<2:return False
+    if state.get('reason')!='review_validation_failed' or state.get('base')==sha:return False
+    try:
+        started,current=(dt.datetime.fromisoformat(value.replace('Z','+00:00')) for value in (state['startedAt'],now))
+        return current-started>=dt.timedelta(hours=12)
+    except (KeyError,TypeError,ValueError,AttributeError):return False
+
 def reviewed_patch_manifest(manifest,upstream,security,checked_at):
     """Renew one immutable, audited backport only after a fresh security review."""
     result=copy.deepcopy(manifest)
@@ -277,6 +291,7 @@ def handle(site,observed,security,m,check_only=False):
         if p['status'] in ('attention','expired') and not p.get('candidate'):
             if check_only:return {'site':site,'action':'dependency_patch_review_due'}
             key='review:'+p['expiresAt']
+            if reopened_review(state,key,observed['sha'],m.now()):state={}
             if not can_attempt(state,key):
                 m.notify('dependency-'+site,{'reason':state.get('reason','patch_review_attempt_limit'),
                     'attempts':state.get('attempts',0),'diagnosis':'Révision automatique du correctif impossible avant '+p['expiresAt']})
