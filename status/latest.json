@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-11T06:11:22.224Z",
+  "checkedAt": "2026-12-12T03:57:54.849Z",
   "sites": [
     {
       "site": "fr",
@@ -16,15 +16,15 @@
         {
           "profile": "bim",
           "forecastHours": 0,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         },
         {
           "profile": "rendering",
           "forecastHours": 0,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         },
         {
@@ -37,15 +37,15 @@
         {
           "profile": "bim",
           "forecastHours": 12,
-          "cards": 1,
-          "ctas": 1,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         },
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         }
       ]
@@ -65,8 +65,8 @@
         {
           "profile": "bim",
           "forecastHours": 0,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         },
         {
@@ -86,8 +86,8 @@
         {
           "profile": "bim",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         },
         {
@@ -101,33 +101,35 @@
     },
     {
       "site": "de",
-      "status": "warning",
+      "status": "critical",
       "codes": [
+        "too_few_fresh_products",
         "snapshot_overdue",
         "freshness_risk_12h",
+        "current_quiz_failed",
         "quiz_risk_12h"
       ],
       "probes": [
         {
           "profile": "drawing",
           "forecastHours": 0,
-          "cards": 3,
-          "ctas": 3,
-          "code": "ok"
+          "cards": 0,
+          "ctas": 0,
+          "code": "no_recommendations"
         },
         {
           "profile": "bim",
           "forecastHours": 0,
-          "cards": 1,
-          "ctas": 1,
-          "code": "ok"
+          "cards": 0,
+          "ctas": 0,
+          "code": "no_recommendations"
         },
         {
           "profile": "rendering",
           "forecastHours": 0,
-          "cards": 1,
-          "ctas": 1,
-          "code": "ok"
+          "cards": 0,
+          "ctas": 0,
+          "code": "no_recommendations"
         },
         {
           "profile": "drawing",
@@ -209,8 +211,8 @@
         {
           "profile": "drawing",
           "forecastHours": 0,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         },
         {
@@ -230,15 +232,15 @@
         {
           "profile": "drawing",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         },
         {
           "profile": "bim",
           "forecastHours": 12,
-          "cards": 1,
-          "ctas": 1,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         },
         {
