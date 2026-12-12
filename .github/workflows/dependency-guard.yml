@@ -1,0 +1,46 @@
+name: Dependency guard
+
+# Called by the private sites. The run fails only when the audit itself cannot run;
+# an advisory is followed up in one issue with a validated fix branch.
+on:
+  workflow_call:
+    inputs:
+      omit_dev:
+        type: boolean
+        default: true
+      validation_workflow:
+        type: string
+        default: cloudflare.yml
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: Issakimho/catalog-site-monitor
+          ref: main
+          path: .dependency-guard
+          sparse-checkout: scripts/dependency-guard.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '24'
+      - name: Audit the lockfile and prepare a compatible fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIT_OMIT_DEV: ${{ inputs.omit_dev }}
+          VALIDATION_WORKFLOW: ${{ inputs.validation_workflow }}
+        run: |
+          echo '.dependency-guard/' >> .git/info/exclude
+          node .dependency-guard/scripts/dependency-guard.mjs

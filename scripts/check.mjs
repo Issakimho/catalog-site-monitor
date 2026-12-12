@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { sites, profiles, FORECAST_HOURS, LISTING_HOURS } from "../config/sites.mjs";
+import { sites, profiles, FORECAST_HOURS, LISTING_HOURS, MIN_COVERED_PROFILES } from "../config/sites.mjs";
 
 const HOUR = 3_600_000;
 const MAX_BYTES = 8_000_000;
@@ -92,8 +92,11 @@ export async function probeProfile(browser, site, profile, now, forecastHours) {
     const response = await page.goto(`${site.origin}${site.quiz}?${params}`, { waitUntil: "domcontentloaded", timeout: 25_000 });
     if (!response?.ok() || new URL(page.url()).origin !== site.origin) return { profile: profile.id, forecastHours, cards: 0, ctas: 0, code: "quiz_http_error" };
     const cards = page.locator("#results-grid [data-recommendation-card]:visible");
-    await cards.first().waitFor({ state: "visible", timeout: 18_000 }).catch(() => {});
+    const refusal = page.locator("#results-grid .no-results--no-fit:visible");
+    await cards.or(refusal).first().waitFor({ state: "visible", timeout: 18_000 }).catch(() => {});
     const count = await cards.count();
+    // The engine ran and explained that no available laptop suits this profile.
+    if (count < 1 && await refusal.count()) return { profile: profile.id, forecastHours, cards: 0, ctas: 0, code: "no_fit" };
     let ctas = 0;
     for (let i = 0; i < count; i++) {
       const cta = cards.nth(i).locator(".card-cta:visible").first();
@@ -104,6 +107,17 @@ export async function probeProfile(browser, site, profile, now, forecastHours) {
   } catch {
     return { profile: profile.id, forecastHours, cards: 0, ctas: 0, code: "browser_probe_failed" };
   } finally { await context.close(); }
+}
+
+// An explained stock gap differs from a broken journey. It is tolerated only on a
+// healthy snapshot, when enough other profiles still receive recommendations.
+export function toleratedGaps(probes, snapshotCodes) {
+  if (snapshotCodes.length) return [];
+  return [0, FORECAST_HOURS].flatMap((hours) => {
+    const group = probes.filter((probe) => probe.forecastHours === hours);
+    return group.filter((probe) => probe.code === "ok").length >= MIN_COVERED_PROFILES
+      ? group.filter((probe) => probe.code === "no_fit") : [];
+  });
 }
 
 export async function checkSite(site, browser, now = Date.now(), request = fetchBytes) {
@@ -126,12 +140,15 @@ export async function checkSite(site, browser, now = Date.now(), request = fetch
     // Three parallel profiles per site, independent contexts, no affiliate navigation.
     probes.push(...await Promise.all(profiles.map((profile) => probeProfile(browser, site, profile, now, forecastHours))));
   }
-  const currentBad = probes.some((probe) => probe.forecastHours === 0 && probe.code !== "ok");
-  const forecastBad = probes.some((probe) => probe.forecastHours > 0 && probe.code !== "ok");
+  const gaps = toleratedGaps(probes, snapshot.codes);
+  const bad = probes.filter((probe) => probe.code !== "ok" && !gaps.includes(probe));
+  const currentBad = bad.some((probe) => probe.forecastHours === 0);
+  const forecastBad = bad.some((probe) => probe.forecastHours > 0);
   const codes = [...snapshot.codes];
   if (currentBad) codes.push("current_quiz_failed");
   if (forecastBad) codes.push("quiz_risk_12h");
   return { site: site.id, origin: site.origin, ...snapshot, probes, codes,
+    coverageGaps: gaps.map((probe) => `${probe.profile}_${probe.forecastHours}h`),
     status: snapshot.status === "critical" || currentBad ? "critical" : codes.length ? "warning" : "healthy" };
 }
 

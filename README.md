@@ -34,8 +34,8 @@ These are sample journeys, not exhaustive questionnaire coverage.
 ## Incidents and email
 
 A failed check on a locally collected variant creates one GitHub issue, assigned
-to the repository owner. Unchanged incidents produce no additional comments. A
-change in the failure category adds a comment. A healthy snapshot, current
+to the repository owner. A comment is added only when a warning becomes critical;
+other changes update the description. A healthy snapshot, current
 journey and twelve-hour journey close the incident automatically.
 
 Enable email for assignments and mentions in
@@ -44,11 +44,21 @@ enable Actions notifications for failed workflow runs. The latter covers a
 broken monitor, such as a missing browser or a rejected GitHub API request. This
 repository cannot change or verify the owner's email-delivery preferences.
 
-A successful workflow requires every site and every tested journey to be healthy,
-now and twelve hours ahead. Warnings and critical incidents fail a final health
-gate after incident reconciliation and the daily record, so alerts are preserved.
-Read the Actions summary and open incidents for the affected sites. GitHub Actions
-email delivery still depends on the owner's notification settings.
+A site incident no longer fails the workflow. Each incident already has one
+assigned issue, or a bounded French repair in progress; a failed run only repeated
+the same email at every check (75 failed runs between October 31 and December 12, 2026,
+all for incidents already followed up). The final gate fails when the monitor itself
+cannot run, or when an unhealthy site has no recorded follow-up. An issue sends an
+email when it opens, when a warning becomes critical, and when it closes. Other changes
+only update its description. A green run therefore does not mean that every site is
+healthy: read the open issues or the Actions summary.
+
+A profile for which the site explicitly explains that no available laptop is suitable
+(`no_fit`) is a stock gap, reported as `coverageGaps` in the summary and daily record.
+It is tolerated only with a healthy snapshot and at least two of the three sample
+profiles covered at the same horizon. The variant repositories apply the same rule
+before publication, so one missing configuration no longer withholds a whole fresh
+catalog until it expires.
 
 For locally collected variants, `local_recovery_unverified` means the public
 checker has no proof of a running recovery. `local_recovery_needs_attention`
@@ -334,11 +344,21 @@ new supplier call, and keeps failures visible. A moved branch, changed patch, fa
 CI, advanced main or expired candidate cannot merge. Other collector defects still
 require a new reviewed recipe or human intervention.
 
+### Dependency guard for the other sites
+
+`.github/workflows/dependency-guard.yml` is called daily by eight private sites. It
+audits the lockfile without installing packages. For a high or critical advisory, it
+opens one issue and, when a compatible version exists, pushes a lockfile-only change to
+`automation/dependency-security` and starts the site's validation workflow on that
+branch. It never merges or deploys; publication workflows keep their blocking audit.
+The run fails only when the audit cannot be completed. Overrides must use compatible
+ranges: an exact pin prevents the fix once that exact version becomes vulnerable.
+
 ### Temporary dependency backports and upstream recovery
 
 The five sites use a reviewed, source-pinned backport for GHSA-ch52-4w7c-c8xp until an official compatible `http-cache-semantics` release passes the security regression corpus. This is an actual source fix, not a fabricated version bump: the vendored package retains upstream version 4.2.0. Site publication verifies the module Astro loads, its digest and 54 cache-reuse cases. An online audit of both the installed graph and reconstructed original registry graph keeps new advisories visible. Only the exact finding fixed by that verified recipe is accounted for.
 
-`scripts/dependency_maintenance.py` is imported by the Raspberry maintenance runner. Its audit cache is at most six hours old; the maintenance timer checks the upstream version at each pass. An official patch candidate gets at most two attempts. Retirement can change only the package reference, that dependency's lock entries and retirement metadata. It must pass the existing site, security and browser gates before a PR is created. CI, preview statuses and unchanged base/head are checked before merge; exact production verification closes the incident. Saved branch/PR/merge state is resumed after an interruption.
+`scripts/dependency_maintenance.py` is imported by the Raspberry maintenance runner. Its audit cache is at most six hours old; the maintenance timer checks the upstream version at each pass. An official patch candidate gets at most two attempts. Retirement can change only the package reference, that dependency's lock entries and retirement metadata. It must pass the existing site, security and browser gates before a PR is created. CI, preview statuses and unchanged base/head are checked before merge; exact production verification closes the incident. Saved branch/PR/merge state is resumed after an interruption. When a review failed only on site validation, a later change of main reopens two attempts, at most once every twelve hours.
 
 The December 6 Spanish incident exposed a review deadlock: exhausted glob attempts prevented the cache review, while old catalog offers blocked a security-only publication. Cache reviews now proceed before starting another glob attempt and include any due glob protection only after its own fresh audit and regression evidence. They may reuse the existing collector's allowlisted candidate through the private runner's `reuse_failed_catalog` guard. Supplier bytes and dates remain intact; the full publication and browser gates reject expired or insufficient coverage. Candidate paths and the source are persisted for restart, and the collector is reconciled only after exact production verification. A pending glob PR is still resumed first. Retry budgets remain bounded. New PRs start as drafts and become ready only after their checks and final browser verification pass.
 

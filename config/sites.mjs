@@ -14,4 +14,7 @@ export const profiles = [
 ];
 
 export const FORECAST_HOURS = 12;
+// One sample profile may lack suitable stock: the site then explains its refusal.
+// Two or more without an answer are an incident.
+export const MIN_COVERED_PROFILES = 2;
 export const LISTING_HOURS = 48; // Mirrors published applications; not a merchant cache licence.

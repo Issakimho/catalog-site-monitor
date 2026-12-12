@@ -1,4 +1,4 @@
-import { readFile, appendFile } from "node:fs/promises";
+import { readFile, writeFile, appendFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { sites } from "../config/sites.mjs";
@@ -109,9 +109,13 @@ export async function reconcileSite(site, checkedAt, openIssues, request, repair
   }
   const signature = notificationSignature(site, repair);
   if (!incident.body.includes(`<!-- state:${signature} -->`)) {
+    // The description always holds the latest diagnosis. Only a worsening sends an
+    // email: a comment is added once, when a warning becomes critical.
     await request(`issues/${incident.number}`, "PATCH", { body });
-    await request(`issues/${incident.number}/comments`, "POST", {
-      body: `Changement détecté : ${site.status}. Codes : ${site.codes.join(", ")}. Rétablissement : ${repair}.` });
+    if (site.status === "critical" && /^État : warning\./m.test(incident.body)) {
+      await request(`issues/${incident.number}/comments`, "POST", {
+        body: `Aggravation : ${site.status}. Codes : ${site.codes.join(", ")}. Rétablissement : ${repair}.` });
+    }
     return { site: site.site, action: "updated", issue: incident.number, repair };
   }
   return { site: site.site, action: "unchanged", issue: incident.number, repair };
@@ -125,6 +129,8 @@ export function validateReport(report, now = Date.now()) {
     const configured = sites.find((site) => site.id === item.site);
     if (!configured || ids.has(item.site) || item.origin !== configured.origin
       || !["healthy", "warning", "critical"].includes(item.status)
+      || (item.coverageGaps !== undefined && (!Array.isArray(item.coverageGaps)
+        || item.coverageGaps.some((gap) => !/^(drawing|bim|rendering)_(0|12)h$/.test(gap))))
       || !Array.isArray(item.codes) || item.codes.some((code) => !/^[a-z0-9_]{1,64}$/.test(code))
       || !Array.isArray(item.probes) || item.probes.length !== 6
       || item.probes.some((probe) => !["drawing", "bim", "rendering"].includes(probe.profile)
@@ -145,7 +151,7 @@ export async function publishDailySummary(report, request) {
     if (previous.checkedAt?.slice(0, 10) === report.checkedAt.slice(0, 10)) return "already_published_today";
   }
   const sanitized = { checkedAt: report.checkedAt, sites: report.sites.map((site) => ({
-    site: site.site, status: site.status, codes: site.codes,
+    site: site.site, status: site.status, codes: site.codes, coverageGaps: site.coverageGaps ?? [],
     probes: site.probes.map(({ profile, forecastHours, cards, ctas, code }) => ({ profile, forecastHours, cards, ctas, code }))
   })) };
   await request("contents/status/latest.json", "PUT", {
@@ -183,11 +189,13 @@ async function main() {
   }
   const actions = [];
   for (const site of report.sites) actions.push(await reconcileSite(site, report.checkedAt, issues, request, repairRequest));
+  // The health gate accepts an unhealthy site only with proof that it is followed up.
+  await writeFile("reports/incidents.json", `${JSON.stringify({ checkedAt: report.checkedAt, actions }, null, 2)}\n`);
   const daily = await publishDailySummary(report, request);
   console.log(JSON.stringify({ actions, daily, repairBridgeAvailable: bridgeAvailable }, null, 2));
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const rows = report.sites.map((site) => `| ${site.origin} | ${site.status} | ${site.codes.join(", ") || "ok"} |`).join("\n");
-    await appendFile(process.env.GITHUB_STEP_SUMMARY, `## Public catalog checks\n\n| Site | Status | Diagnostics |\n| --- | --- | --- |\n${rows}\n\nPrivate repair bridge available: ${bridgeAvailable}.\n`);
+    const rows = report.sites.map((site) => `| ${site.origin} | ${site.status} | ${site.codes.join(", ") || "ok"} | ${site.coverageGaps?.join(", ") || "-"} | ${actions.find((action) => action.site === site.site)?.action} |`).join("\n");
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, `## Public catalog checks\n\n| Site | Status | Diagnostics | Profiles without stock | Follow-up |\n| --- | --- | --- | --- | --- |\n${rows}\n\nPrivate repair bridge available: ${bridgeAvailable}.\n`);
   }
 }
 
