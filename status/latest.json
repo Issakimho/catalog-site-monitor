@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-13T06:38:20.424Z",
+  "checkedAt": "2026-12-14T03:55:02.799Z",
   "sites": [
     {
       "site": "fr",
@@ -24,8 +24,8 @@
         {
           "profile": "rendering",
           "forecastHours": 0,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         },
         {
@@ -45,8 +45,8 @@
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         }
       ]
@@ -245,8 +245,8 @@
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 1,
-          "ctas": 1,
+          "cards": 2,
+          "ctas": 2,
           "code": "ok"
         }
       ]
