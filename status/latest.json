@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-16T03:55:11.537Z",
+  "checkedAt": "2026-12-17T06:39:36.994Z",
   "sites": [
     {
       "site": "fr",
@@ -24,8 +24,8 @@
         {
           "profile": "rendering",
           "forecastHours": 0,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         },
         {
@@ -45,8 +45,8 @@
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 3,
+          "ctas": 3,
           "code": "ok"
         }
       ]
@@ -105,7 +105,9 @@
       "site": "de",
       "status": "healthy",
       "codes": [],
-      "coverageGaps": [],
+      "coverageGaps": [
+        "rendering_12h"
+      ],
       "probes": [
         {
           "profile": "drawing",
@@ -131,8 +133,8 @@
         {
           "profile": "drawing",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         },
         {
@@ -145,9 +147,9 @@
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 1,
-          "ctas": 1,
-          "code": "ok"
+          "cards": 0,
+          "ctas": 0,
+          "code": "no_fit"
         }
       ]
     },
@@ -188,8 +190,8 @@
         {
           "profile": "bim",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         },
         {
@@ -217,8 +219,8 @@
         {
           "profile": "bim",
           "forecastHours": 0,
-          "cards": 3,
-          "ctas": 3,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         },
         {
@@ -238,15 +240,15 @@
         {
           "profile": "bim",
           "forecastHours": 12,
-          "cards": 3,
-          "ctas": 3,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         },
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 1,
-          "ctas": 1,
+          "cards": 2,
+          "ctas": 2,
           "code": "ok"
         }
       ]
