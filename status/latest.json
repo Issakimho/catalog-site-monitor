@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-25T03:51:54.611Z",
+  "checkedAt": "2026-12-26T02:39:15.148Z",
   "sites": [
     {
       "site": "fr",
@@ -138,15 +138,15 @@
         {
           "profile": "bim",
           "forecastHours": 12,
-          "cards": 3,
-          "ctas": 3,
+          "cards": 2,
+          "ctas": 2,
           "code": "ok"
         },
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         }
       ]
@@ -224,8 +224,8 @@
         {
           "profile": "rendering",
           "forecastHours": 0,
-          "cards": 1,
-          "ctas": 1,
+          "cards": 2,
+          "ctas": 2,
           "code": "ok"
         },
         {
@@ -245,8 +245,8 @@
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 1,
-          "ctas": 1,
+          "cards": 2,
+          "ctas": 2,
           "code": "ok"
         }
       ]
