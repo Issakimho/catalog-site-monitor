@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2027-01-01T07:40:19.159Z",
+  "checkedAt": "2027-01-02T00:13:32.557Z",
   "sites": [
     {
       "site": "fr",
@@ -17,15 +17,15 @@
         {
           "profile": "bim",
           "forecastHours": 0,
-          "cards": 3,
-          "ctas": 3,
+          "cards": 2,
+          "ctas": 2,
           "code": "ok"
         },
         {
           "profile": "rendering",
           "forecastHours": 0,
-          "cards": 3,
-          "ctas": 3,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         },
         {
@@ -45,16 +45,18 @@
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         }
       ]
     },
     {
       "site": "us",
-      "status": "healthy",
-      "codes": [],
+      "status": "warning",
+      "codes": [
+        "snapshot_overdue"
+      ],
       "coverageGaps": [],
       "probes": [
         {
@@ -155,7 +157,10 @@
       "site": "es",
       "status": "healthy",
       "codes": [],
-      "coverageGaps": [],
+      "coverageGaps": [
+        "rendering_0h",
+        "rendering_12h"
+      ],
       "probes": [
         {
           "profile": "drawing",
@@ -174,9 +179,9 @@
         {
           "profile": "rendering",
           "forecastHours": 0,
-          "cards": 1,
-          "ctas": 1,
-          "code": "ok"
+          "cards": 0,
+          "ctas": 0,
+          "code": "no_fit"
         },
         {
           "profile": "drawing",
@@ -195,9 +200,9 @@
         {
           "profile": "rendering",
           "forecastHours": 12,
-          "cards": 1,
-          "ctas": 1,
-          "code": "ok"
+          "cards": 0,
+          "ctas": 0,
+          "code": "no_fit"
         }
       ]
     },
@@ -238,8 +243,8 @@
         {
           "profile": "bim",
           "forecastHours": 12,
-          "cards": 2,
-          "ctas": 2,
+          "cards": 1,
+          "ctas": 1,
           "code": "ok"
         },
         {
